@@ -54,7 +54,7 @@ if [ "$(uname -s)" = Darwin ]; then
   rm -rf "$dest/Hypermathica.app"
   mv "$tmp/new/Hypermathica.app" "$dest/"
   say "Installed $dest/Hypermathica.app"
-  say "The first start takes about half a minute, because macOS checks all of the app."
+  say "The first start can take a minute, because macOS checks all of the app."
   say "To remove it, move it to the Trash."
 else
   cat "$tmp/$name".part? | zstd -dc | tar -xf - -C "$tmp/new"
