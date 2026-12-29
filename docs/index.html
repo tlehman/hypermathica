@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Hypermathica: architecture</title>
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.css" integrity="sha384-wcIxkf4k558AjM3Yz3BBFQUbk/zgIYC2R0QpeeYb+TwlBVMrlgLqwRjRtGZiK7ww" crossorigin="anonymous" />
+        <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.js" integrity="sha384-hIoBPJpTUs74ddyc4bFZSM1TVlQDA60VBbJS0oA934VSz82sBx1X7kSx2ATBDIyd" crossorigin="anonymous"></script>
+        <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/contrib/auto-render.min.js" integrity="sha384-43gviWU0YVjaDtb/GhzOouOXtZMP/7XUzwPTstBeZFe/+rCMvRwr4yROQP43s0Xk" crossorigin="anonymous" onload="renderMathInElement(document.body);"></script>
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/fonts.css" />
+        <link rel="icon" type="image/png" href="../site/icon.png" />
+        <link rel="stylesheet" href="../site/site.css" />
+        <link rel="stylesheet" href="../site/darkmode.css" />
+        <script src="../site/darkmode.js"></script>
+    </head>
+    <body>
+        <main>
+            <p><a href="../">Hypermathica</a></p>
+            <h1>Architecture</h1>
+            <p>
+                In Mathematica everything is an expression. Here everything is a <b>Lean term</b>. A matrix, a
+                graph you drew, the integral SymLean found and the diagram on the page are terms with types, in
+                one environment, and they can be used together.
+            </p>
+            <p>Four rules follow from this, and they shape all of the code.</p>
+            <ol>
+                <li><b>One language in.</b> Every input is Lean syntax, or is translated to it.</li>
+                <li><b>One type out.</b> Every result is a value of one Lean type, <code>View</code>.</li>
+                <li><b>Every answer says how far to trust it.</b></li>
+                <li><b>Anyone may propose, and Lean decides.</b> SymLean, the diagram solver, the numerics and the AI all suggest answers. Only a proof that the kernel accepts gets a ■.</li>
+            </ol>
+
+            <figure class="wide">
+                <svg viewBox="0 0 760 430" width="760" role="img" aria-label="The page sends cells to the Lean kernel and gets views back. Inside the kernel, inputs become terms, and SymLean, Mathlib and lean-tikz work on them. The AI uses the same kernel through tools." fill="none" stroke="currentColor" stroke-width="1.4" font-size="17">
+                    <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1 9 5 1 9" /></marker></defs>
+                    <rect x="10" y="20" width="200" height="150" rx="4" />
+                    <rect x="10" y="260" width="200" height="110" rx="4" />
+                    <rect x="330" y="20" width="420" height="350" rx="4" />
+                    <g stroke-width="1"><rect x="350" y="64" width="380" height="48" rx="3" /><rect x="350" y="150" width="118" height="70" rx="3" /><rect x="481" y="150" width="118" height="70" rx="3" /><rect x="612" y="150" width="118" height="70" rx="3" /><rect x="350" y="258" width="380" height="92" rx="3" /></g>
+                    <g marker-end="url(#a)"><path d="M210 70H328" /><path d="M330 130H212" /><path d="M210 295H328" /><path d="M330 345H212" /><path d="M110 260V172" /><path d="M409 112V148M540 112V148M671 112V148M409 220V256M540 220V256M671 220V256" /></g>
+                    <g stroke="none" text-anchor="middle">
+                        <text x="110" y="50" font-weight="bold">The page</text><text x="110" y="82">editor, canvas</text><text x="110" y="106">KaTeX, SVG, three.js</text><text x="110" y="130">draws every View</text>
+                        <text x="110" y="292" font-weight="bold">Claude</text><text x="110" y="322">optional, with the</text><text x="110" y="346">user's own key</text>
+                        <text x="540" y="48" font-weight="bold">The kernel: one Lean program</text>
+                        <text x="540" y="94">notebook syntax → Lean terms</text>
+                        <text x="409" y="181">SymLean</text><text x="409" y="204" font-size="15">algebra</text>
+                        <text x="540" y="181">Mathlib</text><text x="540" y="204" font-size="15">tactics</text>
+                        <text x="671" y="181">lean-tikz</text><text x="671" y="204" font-size="15">diagrams</text>
+                        <text x="540" y="292">Lean checks the proof</text><text x="540" y="326">View = what to show + how far to trust it</text>
+                        <text x="269" y="60" font-size="15">cells</text><text x="269" y="150" font-size="15">views</text><text x="269" y="285" font-size="15">tools</text><text x="269" y="366" font-size="15">results</text><text x="164" y="220" font-size="15">new cells</text>
+                    </g>
+                </svg>
+            </figure>
+
+            <h2>What happens to a cell</h2>
+            <p>Take <code>A * B</code>, where <code>A</code> and <code>B</code> are symbolic matrices in \( \mathrm{SL}(2, \mathbb{Z}) \).</p>
+            <ol>
+                <li><b>Parse.</b> Lean's own parser reads the cell. If it is a Lean command, Lean runs it. Otherwise it is a notebook input, a syntax category of about twenty forms (<code>Input.lean</code>).</li>
+                <li><b>Elaborate.</b> <code>A</code> stands for a matrix with the entries <code>a b c d</code>, which are integers, and for the hypothesis <code>a * d - b * c = 1</code>. So <code>A * B</code> is a term of type <code>SL(2, ℤ)</code> in that context (<code>Session.lean</code>).</li>
+                <li><b>Compute.</b> A simplifier proposes the product with its entries written out (<code>Eval.lean</code>).</li>
+                <li><b>Prove.</b> A tactic proves that the two are equal, with the entries as variables. Lean's kernel checks the proof.</li>
+                <li><b>Show.</b> The term becomes LaTeX by walking over it, not over its text (<code>Tex.lean</code>), and goes to the page as a <code>View</code>.</li>
+            </ol>
+
+            <h2>Trust</h2>
+            <p>The mark beside an answer is part of the answer's type. Click it for the statement, the tactic and the axioms.</p>
+            <div class="wide"><table>
+                <tr><th></th><th>Meaning</th><th>Example</th></tr>
+                <tr><td>■</td><td><b>Proved.</b> The kernel checked a proof of the statement you see when you click.</td><td>a product of matrices, an integral, the degree of a vertex</td></tr>
+                <tr><td>□</td><td><b>Computed.</b> A program found it, and nothing was proved. The answer says which program.</td><td>the chromatic number of a graph</td></tr>
+                <tr><td>~</td><td><b>Sampled.</b> Floating-point numbers at some points.</td><td>a plot</td></tr>
+                <tr><td>·</td><td><b>Shown.</b> Nothing is claimed.</td><td>a definition</td></tr>
+            </table></div>
+            <p>A theorem of yours that rests on an axiom of yours is “computed”, and the page names the axiom.</p>
+
+            <h2>The parts</h2>
+            <h3>The bridge, in Lean</h3>
+            <p><code>View</code> is the only thing that crosses from Lean to the page:</p>
+            <pre>inductive View
+  | text | code | tex | markdown      -- words and formulas
+  | svg | plot | scene                -- pictures, flat and in space
+  | graph | diagram                   -- pictures that can be drawn on
+  | table | column                    -- several views
+  | answer (input output : View) (trust : Trust) …
+  | ask (question : String)           -- for the AI</pre>
+            <p>
+                A new kind of mathematics needs a Lean type and a function to <code>View</code>. The page does not
+                change. Your own cells can do the same.
+            </p>
+            <h3>SymLean</h3>
+            <p>
+                <a href="https://github.com/lean-dojo/SymLean">SymLean</a> reads Lean syntax. So definitions from the
+                notebook are written out first, and what SymLean returns, a result with its proof, becomes
+                an ordinary term again. You can use it in the next cell.
+            </p>
+            <h3>Graphs</h3>
+            <p>
+                <code>graph G := 0-1, 1-2, 2-0</code> defines <code>G : SimpleGraph (Fin 3)</code> with a
+                procedure that decides adjacency. Therefore <code>decide</code> can settle statements about it, and
+                the table under the picture is a list of small theorems. Drawing on the picture rewrites the
+                line, and the line is the definition.
+            </p>
+            <h3>Diagrams</h3>
+            <p>
+                <a href="https://github.com/tlehman/lean-tikz">lean-tikz</a> grew out of catpad. In a
+                <code>diagram</code>, each object, arrow and ⟳ is bound to a Lean term, and Lean checks the
+                types. <code>diagram?</code> also fills the gaps. It tries compositions of the arrows in the
+                picture and the universal maps of Mathlib, and it proves commutativity with the lemmas
+                Mathlib has for these. What it cannot find stays open, and is drawn as open. The TikZ and the
+                SVG are printed by the same Lean code.
+            </p>
+            <h3>AI</h3>
+            <p>
+                The instructions for Claude and its tools are defined in Lean, next to what they call
+                (<code>AI.lean</code>). There are four tools: run a cell in private, write a cell to the page, search the
+                library, and describe a declaration. The kernel runs a written cell first. If Lean reports an
+                error, the cell is not added, and Claude gets the message instead. The AI has no other way to
+                the page, and it cannot give an answer a ■.
+            </p>
+
+            <h2>Speed</h2>
+            <ul>
+                <li><b>Compiled.</b> Mathlib's tactics and SymLean are machine code in the kernel (430 MB), not interpreted.</li>
+                <li>
+                    <b>The world.</b> Loading Mathlib from its thousands of files takes seconds. On a Mac, the app
+                    has the state of Lean <i>after</i> loading, written to one file as it lies in memory. The
+                    kernel maps the file and is ready. This makes the app about 7 GB, and that is on purpose.
+                </li>
+                <li><b>Nothing twice.</b> The kernel remembers its state after each cell. Editing the fifth cell runs the fifth cell, and not the four before it.</li>
+            </ul>
+            <p>A notebook means what it says from top to bottom. There is no hidden state from cells that ran in another order.</p>
+
+            <h2>Safety</h2>
+            <p>
+                Lean code can do what any program can, and notebooks travel. So nothing runs when a notebook is
+                opened, only when you ask. In the app, the kernel runs in a sandbox: it has no network, it writes no
+                files, it starts no programs, and it cannot read your documents. (macOS: <code>sandbox-exec</code>.
+                Linux: Landlock, as far as the system's version supports it. Phones: the system's own.) The page
+                shows pictures as images, and cleans Markdown, so a result cannot run code either. An API key
+                is stored in a file that only you can read, and goes to the AI's address only.
+            </p>
+
+            <h2>On each system</h2>
+            <div class="wide"><table>
+                <tr><th></th><th>The kernel is</th><th>Mathlib comes from</th></tr>
+                <tr><td>macOS</td><td>a program in the app</td><td>the world file</td></tr>
+                <tr><td>Linux</td><td>a program in the app</td><td>packed module files, mapped</td></tr>
+                <tr><td>iOS, Android</td><td>a library in the app, on its own thread</td><td>packed module files, mapped</td></tr>
+            </table></div>
+            <p>
+                The app around the page is <a href="https://tauri.app">Tauri</a>. Both forms of the kernel speak the same
+                protocol, one JSON message per line. The phones needed Lean itself ported:
+                <a href="https://github.com/tlehman/hypermathica/tree/main/mobile">mobile/</a> has the build and what was measured.
+            </p>
+
+            <h2>Where things are</h2>
+            <pre>kernel/          Lean: the kernel
+  Hypermathica/  View, Session, Input, Eval, Tex, Plot, Graph, Cell, AI, Server
+  Main.lean      the kernel as a program
+  Mobile.lean    the kernel as a library
+app/src/         TypeScript: the page
+app/src-tauri/   Rust: the app
+mobile/          Lean for iOS and Android</pre>
+        </main>
+    </body>
+</html>

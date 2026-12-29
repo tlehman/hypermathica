@@ -1,0 +1,35 @@
+{
+  "name": "hypermathica",
+  "private": true,
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "bun dev/serve.ts",
+    "build": "bun run check && bun dev/build.ts",
+    "check": "tsc --noEmit",
+    "test": "bun test",
+    "tauri": "bunx --bun tauri"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.5",
+    "@fontsource/juliamono": "^6.0.1",
+    "@lezer/highlight": "^1.2.5",
+    "@tauri-apps/api": "^2.13.0",
+    "dompurify": "^3.5.2",
+    "katex": "^0.19.5",
+    "marked": "^18.4.5",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "@types/bun": "^1.5.0",
+    "@types/three": "^0.188.0",
+    "typescript": "^7.1.2"
+  }
+}

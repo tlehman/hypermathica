@@ -1,0 +1,9 @@
+.DS_Store
+.lake/
+node_modules/
+app/dist/
+app/src-tauri/target/
+app/src-tauri/gen/schemas/
+mobile/out/
+mobile/.work/
+app/dist-linux/

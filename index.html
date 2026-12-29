@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Hypermathica</title>
+        <meta name="description" content="Like Mathematica but for Lean with AI" />
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.css" integrity="sha384-wcIxkf4k558AjM3Yz3BBFQUbk/zgIYC2R0QpeeYb+TwlBVMrlgLqwRjRtGZiK7ww" crossorigin="anonymous" />
+        <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.js" integrity="sha384-hIoBPJpTUs74ddyc4bFZSM1TVlQDA60VBbJS0oA934VSz82sBx1X7kSx2ATBDIyd" crossorigin="anonymous"></script>
+        <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/contrib/auto-render.min.js" integrity="sha384-43gviWU0YVjaDtb/GhzOouOXtZMP/7XUzwPTstBeZFe/+rCMvRwr4yROQP43s0Xk" crossorigin="anonymous" onload="renderMathInElement(document.body);"></script>
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/fonts.css" />
+        <link rel="icon" type="image/png" href="site/icon.png" />
+        <link rel="stylesheet" href="site/site.css" />
+        <link rel="stylesheet" href="site/darkmode.css" />
+        <script src="site/darkmode.js"></script>
+    </head>
+    <body>
+        <main>
+            <h1>Hypermathica</h1>
+            <p><b>Like Mathematica but for Lean with AI.</b></p>
+            <p>
+                A notebook that computes, draws and proves. You type an expression, and you get an answer
+                together with what stands behind it: a ■ beside an answer means that Lean's kernel checked a
+                proof of it. Lean 4 and all of Mathlib are inside the app, so there is nothing else to install.
+            </p>
+            <figure>
+                <img src="site/matrices.png" alt="A notebook: two symbolic matrices in SL(2, Z), their product, and an inverse, each with a proof mark" />
+                <figcaption>Two matrices in \( \mathrm{SL}(2, \mathbb{Z}) \) with letters for entries, and their product.</figcaption>
+            </figure>
+
+            <h2>What it does</h2>
+            <ul>
+                <li>
+                    <b>Algebra.</b> Write <code>A := [a b; c d] in SL(2, ℤ)</code> and then <code>A * B</code>.
+                    Factor, integrate, solve, take limits, sum series, solve differential equations. This is the
+                    work of <a href="https://github.com/lean-dojo/SymLean">SymLean</a>, a computer algebra system
+                    written in Lean, which proves its results.
+                </li>
+                <li>
+                    <b>Graphs.</b> Draw a graph with the mouse. It becomes a Lean definition, a
+                    <code>SimpleGraph</code>, and you can compute with it and prove theorems about it.
+                </li>
+                <li>
+                    <b>Commutative diagrams.</b> Draw one, and Lean checks that every arrow fits. Leave arrows
+                    without a name, and Lean looks for them: compositions, universal maps, and proofs that a
+                    square commutes. The diagram comes out as TikZ. This part is a library of its own,
+                    <a href="https://github.com/tlehman/lean-tikz">lean-tikz</a>.
+                </li>
+                <li><b>Plots</b> of curves, and of surfaces that you can turn.</li>
+                <li>
+                    <b>Lean itself.</b> Any cell can hold Lean code, with Mathlib, next to everything above.
+                </li>
+                <li>
+                    <b>AI.</b> Ask Claude about the notebook, with your own API key. It works with the same kernel
+                    as you do: what it writes is run by Lean first, and a cell with an error never reaches
+                    the page. Without a key, everything else works, offline.
+                </li>
+            </ul>
+            <figure>
+                <img src="site/diagram.png" alt="A product diagram whose dashed arrow was found by Lean" />
+                <figcaption>The dashed arrow and both ⟳ had no term. Lean found <code>prod.lift u v</code> and the two proofs.</figcaption>
+            </figure>
+            <p><a href="docs/">How it is built</a> · <a href="https://github.com/tlehman/hypermathica">Source on GitHub</a></p>
+
+            <h2 id="install">Installation</h2>
+            <div id="systems">
+                <details id="mac">
+                    <summary>macOS</summary>
+                    <p>For Macs with Apple silicon, macOS 11 or later. In Terminal:</p>
+                    <pre>curl -fsSL https://tobilehman.com/hypermathica/install.sh | sh</pre>
+                    <p>
+                        This downloads about 2.5 GB and puts <code>Hypermathica.app</code> (7 GB) into the
+                        <code>Applications</code> folder of your home folder. During the installation you need 11 GB of free
+                        space. The first start takes about half a minute, because macOS checks all of the app. After
+                        that, it is ready in about a second. The app is not notarized by Apple, which is
+                        why it comes by script and not as a disk image.
+                    </p>
+                </details>
+                <details id="linux">
+                    <summary>Linux</summary>
+                    <p>For x86_64 and arm64, with glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 36).</p>
+                    <pre>sudo apt install zstd libwebkit2gtk-4.1-0    # Fedora: dnf install zstd webkit2gtk4.1
+curl -fsSL https://tobilehman.com/hypermathica/install.sh | sh</pre>
+                    <p>
+                        This downloads about 1 GB and installs into <code>~/.local/share/hypermathica</code> (4 GB). It adds
+                        an entry to the menu and the command <code>~/.local/bin/hypermathica</code>. It does not need root.
+                    </p>
+                </details>
+                <details id="ios">
+                    <summary>iPhone and iPad</summary>
+                    <p>
+                        It runs in Apple's simulator. It has not been tried on a real iPhone yet, and it is not in the App
+                        Store. You can build it with a Mac, Xcode and your own Apple developer account:
+                        <a href="https://github.com/tlehman/hypermathica/tree/main/mobile#the-app-on-ios">instructions</a>.
+                    </p>
+                </details>
+                <details id="android">
+                    <summary>Android</summary>
+                    <p>
+                        It runs in the Android emulator (arm64, Android 9 or later). It has not been tried on a real phone yet,
+                        and there is no download. You can build the APK, which is 1.3 GB and needs 5 GB on the phone:
+                        <a href="https://github.com/tlehman/hypermathica/tree/main/mobile#the-app-on-android">instructions</a>.
+                    </p>
+                </details>
+                <details id="windows">
+                    <summary>Windows</summary>
+                    <p>
+                        There is no Windows version yet. The Linux version may work in
+                        <a href="https://learn.microsoft.com/windows/wsl/install">WSL 2</a>, which can show windows of Linux
+                        apps, but nobody has tried it.
+                    </p>
+                </details>
+            </div>
+
+            <h2>The name</h2>
+            <div class="aside">
+                <p>
+                    <i>Acta Hypermathica</i> is a journal that does not exist. Herbert Wilf invented it for a guest
+                    lecture in Donald Knuth's 1987 Stanford course on mathematical writing. His handout, “From Acta
+                    Hypermathica”, is by one B. Nimble, and it is a satire of how mathematics is written when nobody
+                    is meant to understand it. You can read it in §28 of
+                    <a href="https://www-cs-faculty.stanford.edu/~knuth/papers/cs1193.pdf"><i>Mathematical Writing</i></a>
+                    by Knuth, Larrabee and Roberts, on page 61 of the report.
+                </p>
+                <p>A program that shows its proofs seemed like the right place to reuse the name.</p>
+            </div>
+
+            <h2>License</h2>
+            <p><a href="https://github.com/tlehman/hypermathica/blob/main/LICENSE">Apache License 2.0</a>. By <a href="https://tobilehman.com">Tobi Lehman</a>.</p>
+        </main>
+        <script>
+            // the instructions for this visitor's system come first, and open
+            const ua = navigator.userAgent;
+            const os = /Android/.test(ua) ? "android" : /iPhone|iPad/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1) ? "ios" : /Mac/.test(ua) ? "mac" : /Windows/.test(ua) ? "windows" : "linux";
+            const mine = document.getElementById(os);
+            if (mine) { mine.open = true; mine.parentNode.prepend(mine); }
+        </script>
+    </body>
+</html>

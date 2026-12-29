@@ -1,0 +1,18 @@
+diff --git a/src/file.cpp b/src/file.cpp
+index 7f8a82d..481eb36 100644
+--- a/src/file.cpp
++++ b/src/file.cpp
+@@ -24,10 +24,13 @@ extern "C" {
+ 
+ #if defined(__APPLE__) || defined(__MACH__)
+ 
++#include <TargetConditionals.h>
++#if !TARGET_OS_IPHONE // not in the iOS SDK, and nothing below uses them
+ extern "C" {
+ #include <libproc.h>
+ #include <sys/proc_info.h>
+ }
++#endif
+ 
+ #include <mutex>
+ 
