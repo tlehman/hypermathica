@@ -24,7 +24,7 @@ const ai = new Assistant(kernel, {
 let settings = await load();
 const invoke = async <T>(cmd: string, args?: Record<string, unknown>) => (await import("@tauri-apps/api/core")).invoke<T>(cmd, args);
 
-const undo = h("button", { hidden: true, title: "Bring back the notebook that was here", onclick: () => { if (before !== undefined) { book.load(fromFile(before)); undo.hidden = true; } } }, "Undo");
+const undo = h("button", { hidden: true, title: "Bring back the notebook that was here", onclick: () => { if (before !== undefined) { book.load(fromFile(before)); undo.hidden = true; } } }, "Last notebook");
 let before: string | undefined;
 /** Shows another notebook. The one that was here can be brought back. */
 const open = (text: string) => {
@@ -95,18 +95,33 @@ const dark = button("Dark", "Light or dark", () => {
 });
 dark.textContent = document.documentElement.classList.contains("dark") ? "Light" : "Dark";
 
+// on a phone, all but the most needed is behind one button
+const more = h("div", { class: "more", id: "more" },
+  button("New", "An empty notebook", () => open("")),
+  button("Open", "Open a notebook", () => void openFile()), button("Save", "Save the notebook as Markdown", () => void saveFile()), menu, undo,
+  h("span", { class: "late" }, dark, button("AI", "Ask the AI", () => { panel.hidden = !panel.hidden; if (!panel.hidden) box.focus(); })));
+const burger = h("button", { class: "burger", "aria-label": "Menu", "aria-controls": "more", "aria-expanded": "false", onclick: () => unfold(!more.classList.contains("open")) }, h("i"), h("i"), h("i"));
+const unfold = (yes: boolean) => { more.classList.toggle("open", yes); burger.setAttribute("aria-expanded", String(yes)); };
+more.addEventListener("click", (e) => { if ((e.target as Element).closest("button")) unfold(false); });
+menu.addEventListener("change", () => unfold(false));
+document.addEventListener("pointerdown", (e) => { if (!(e.target as Element).closest(".more, .burger")) unfold(false); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && more.classList.contains("open")) { unfold(false); burger.focus(); } });
+
 document.body.append(
-  h("nav", {}, h("b", { class: "name" }, "Hypermathica"),
-    button("New", "An empty notebook", () => open("")),
-    button("Open", "Open a notebook", () => void openFile()), button("Save", "Save the notebook as Markdown", () => void saveFile()), menu, undo,
-    button("Run all", "Run every cell", () => void book.runAll()), stop, h("span", { class: "grow" }), status, dark, button("AI", "Ask the AI", () => { panel.hidden = !panel.hidden; if (!panel.hidden) box.focus(); })),
+  h("nav", {}, h("b", { class: "name" }, "Hypermathica"), more,
+    h("button", { class: "run", title: "Run every cell", onclick: () => void book.runAll() }, "Run all"), stop, h("span", { class: "grow" }), status, burger),
   h("div", { class: "desk" }, book.root, panel));
 
 // the keyboard of a phone covers the page: use what is left, so that the bar stays in sight
 const seen = window.visualViewport;
 if (seen && matchMedia("(hover: none)").matches) {
+  const ruler = h("div", { style: "position: fixed; top: 0; height: 100vh; visibility: hidden" });
+  document.body.append(ruler);
   const fit = () => {
-    document.documentElement.style.setProperty("--screen", `${seen.height}px`);
+    const full = ruler.offsetHeight, page = document.documentElement.style;
+    // less than this is the space of the clock and the home bar, which iOS leaves out while no keyboard is there
+    if (full - seen.height < 150) page.removeProperty("--screen");
+    else page.setProperty("--screen", `${seen.height}px`);
     scrollTo(0, 0);
     const v = book.current?.view;
     if (v?.hasFocus) v.dispatch({ effects: EditorView.scrollIntoView(v.state.selection.main.head, { y: "nearest", yMargin: 30 }) });

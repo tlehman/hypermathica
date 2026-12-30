@@ -84,6 +84,24 @@ async fn notebook_save(app: AppHandle, text: String) -> Result<(), String> {
     f.write_all(text.as_bytes()).map_err(|e| e.to_string())
 }
 
+/// The page has the whole screen, and keeps clear of the clock and the home bar by itself. Without
+/// this, iOS before 27 cuts it off above the home bar.
+#[cfg(target_os = "ios")]
+fn whole_screen(app: &tauri::App) -> tauri::Result<()> {
+    use objc2::{msg_send, runtime::AnyObject};
+    use tauri::Manager;
+    const NEVER: isize = 2; // UIScrollViewContentInsetAdjustmentNever
+    let Some(window) = app.get_webview_window("main") else { return Ok(()) };
+    window.with_webview(|w| {
+        let view = w.inner() as *mut AnyObject;
+        // SAFETY: `inner` is the live WKWebView, and this closure runs on the main thread
+        unsafe {
+            let scroll: *mut AnyObject = msg_send![view, scrollView];
+            let _: () = msg_send![scroll, setContentInsetAdjustmentBehavior: NEVER];
+        }
+    })
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -92,6 +110,11 @@ pub fn run() {
         .manage(Page::default())
         .manage(kernel::Kernel::default())
         .invoke_handler(tauri::generate_handler![kernel_listen, kernel_send, settings_load, settings_save, notebook_open, notebook_save])
+        .setup(|_app| {
+            #[cfg(target_os = "ios")]
+            whole_screen(_app)?;
+            Ok(())
+        })
         .build(tauri::generate_context!())
         .expect("the app could not start")
         .run(|app, event| {

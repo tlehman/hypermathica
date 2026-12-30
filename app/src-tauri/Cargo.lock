@@ -1316,6 +1316,7 @@ name = "hypermathica"
 version = "0.1.0"
 dependencies = [
  "landlock",
+ "objc2",
  "serde_json",
  "tar",
  "tauri",

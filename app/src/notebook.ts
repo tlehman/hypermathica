@@ -5,6 +5,7 @@ import type { CellText } from "./file.ts";
 import { replaceCommand } from "./file.ts";
 import { editor, finish } from "./editor.ts";
 import { plainPowers } from "./symbols.ts";
+import type { GraphHistory } from "./graph.ts";
 import { h } from "./dom.ts";
 import { markdown } from "./tex.ts";
 import { item, question } from "./views.ts";
@@ -12,7 +13,7 @@ import { plain } from "./plain.ts";
 
 interface Cell extends CellText {
   id: number; box: HTMLElement; out: HTMLElement; label: HTMLElement; view?: EditorView;
-  result?: CellResult; state: "new" | "running" | "done" | "stale";
+  graphs: Map<string, GraphHistory>; result?: CellResult; state: "new" | "running" | "done" | "stale";
 }
 
 /** The notebook on the page. Its cells mean what they say from top to bottom: to run a cell is to
@@ -47,7 +48,7 @@ export class Notebook {
   insert(c: CellText, at: number, focus = true): Cell {
     const label = h("button", { class: "label", title: "Run this cell (Shift+Enter)" });
     const out = h("div", { class: "out" });
-    const cell: Cell = { ...c, source: c.kind === "math" ? plainPowers(c.source) : c.source, id: this.next++, out, label, state: "new", box: h("section", { class: `cell ${c.kind}` }) };
+    const cell: Cell = { ...c, source: c.kind === "math" ? plainPowers(c.source) : c.source, id: this.next++, graphs: new Map(), out, label, state: "new", box: h("section", { class: `cell ${c.kind}` }) };
     const input = h("div", { class: "in" });
     const more = h("div", { class: "between" },
       h("button", { onclick: () => this.insert({ kind: "math", source: "" }, this.cells.indexOf(cell) + 1) }, "+ cell"),
@@ -115,6 +116,7 @@ export class Notebook {
   private render(c: Cell, r: CellResult, asked: boolean) {
     c.result = r;
     const page = {
+      graphs: c.graphs,
       write: (source: string, kind: "diagram" | "graph") => {
         const next = replaceCommand(c.source, source, kind);
         c.view!.dispatch({ changes: { from: 0, to: c.view!.state.doc.length, insert: next } });

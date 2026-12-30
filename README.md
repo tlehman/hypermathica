@@ -51,6 +51,12 @@ cd app && bun dev/bundle.ts ../kernel/.lake/stage
 Pack the app with `aa archive -a lzma`, split it at 1900 MB into `hypermathica-macos-arm64.aar.part0` and so on, and upload
 the parts with `SHA256SUMS-hypermathica-macos-arm64.aar`. `install.sh` reads exactly these names.
 
+### Drawing a graph
+
+Under the picture of a graph, *Undo* takes back one edit after another, also those that are already in the cell. *Re-embed*
+draws the graph anew with few crossings, and writes the coordinates into the cell (`at (x, y) ...`). Press it again for
+another drawing. See `embed` in `app/src/graph.ts`.
+
 ### Symbols
 
 A cell holds plain Lean, and the page shows it as in print: `x^2`, `a_n` and `<=` look like x², aₙ and ≤, and turn back into

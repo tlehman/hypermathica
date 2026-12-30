@@ -3,7 +3,7 @@ import { h } from "./dom.ts";
 import { markdown, tex } from "./tex.ts";
 import { plot } from "./plot.ts";
 import { scene } from "./scene.ts";
-import { graph } from "./graph.ts";
+import { graph, type GraphHistory } from "./graph.ts";
 import { diagram } from "./diagram.ts";
 
 export interface Page {
@@ -11,6 +11,8 @@ export interface Page {
   write(source: string, kind: "diagram" | "graph"): void;
   /** Would `write` change the cell? */
   changes(source: string, kind: "diagram" | "graph"): boolean;
+  /** the edits of the graphs in this cell, by name */
+  graphs: Map<string, GraphHistory>;
   ask(question: string): void;
 }
 
@@ -45,7 +47,7 @@ export function show(v: View, page: Page): HTMLElement {
   if ("svg" in v) return h("img", { src: `data:image/svg+xml;utf8,${encodeURIComponent(v.svg.s)}`, alt: "a picture" });
   if ("plot" in v) return plot(v.plot.p);
   if ("scene" in v) return scene(v.scene.s);
-  if ("graph" in v) return graph(v.graph.g, v.graph.g.name ? (s) => page.write(s, "graph") : undefined);
+  if ("graph" in v) return graph(v.graph.g, v.graph.g.name ? (s) => page.write(s, "graph") : undefined, page.graphs);
   if ("diagram" in v) return diagram(v.diagram.spec, (s) => page.write(s, "diagram"), (s) => page.changes(s, "diagram"));
   if ("column" in v) return h("div", { class: "column" }, ...v.column.vs.map((x) => show(x, page)));
   if ("table" in v) return h("div", { class: "scroll" }, h("table", {},
