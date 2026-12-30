@@ -3,14 +3,21 @@
 //! programs, and no reading of the user's files.
 
 use crate::deliver;
+use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 use tauri::{AppHandle, Manager};
 
+/// The kernel of each window, by the label of the window.
 #[derive(Default)]
-pub struct Kernel(Mutex<Option<Child>>);
+pub struct Kernel(Mutex<HashMap<String, Child>>);
+
+fn end(mut c: Child) {
+    let _ = c.kill();
+    let _ = c.wait();
+}
 
 fn program(app: &AppHandle) -> Result<PathBuf, String> {
     if let Some(p) = std::env::var_os("HYPERKERNEL").filter(|_| cfg!(debug_assertions)) {
@@ -80,12 +87,11 @@ fn sandboxed(program: &Path) -> Command {
     Command::new(program)
 }
 
-pub fn start(app: &AppHandle) -> Result<(), String> {
+pub fn start(app: &AppHandle, window: &str) -> Result<(), String> {
     let state = app.state::<Kernel>();
-    let mut slot = state.0.lock().unwrap();
-    if let Some(mut old) = slot.take() {
-        let _ = old.kill();
-        let _ = old.wait();
+    let mut all = state.0.lock().unwrap();
+    if let Some(old) = all.remove(window) {
+        end(old);
     }
     let program = program(app)?;
     let mut command = sandboxed(&program);
@@ -101,38 +107,41 @@ pub fn start(app: &AppHandle) -> Result<(), String> {
     let mut child = command.spawn().map_err(|e| format!("the kernel did not start: {e}"))?;
     let out = child.stdout.take().unwrap();
     let id = child.id();
-    *slot = Some(child);
-    drop(slot);
-    let app = app.clone();
+    all.insert(window.into(), child);
+    drop(all);
+    let (app, window) = (app.clone(), window.to_string());
     std::thread::spawn(move || {
         for line in BufReader::new(out).lines().map_while(Result::ok) {
-            deliver(&app, line);
+            deliver(&app, &window, line);
         }
         // it ended: say so, unless another has taken its place
         let state = app.state::<Kernel>();
-        let mut slot = state.0.lock().unwrap();
-        if slot.as_ref().is_some_and(|c| c.id() == id) {
-            let why = slot.take().and_then(|mut c| c.wait().ok()).map_or("it ended".into(), |s| s.to_string());
-            drop(slot);
-            deliver(&app, serde_json::json!({ "event": { "stopped": why } }).to_string());
+        let mut all = state.0.lock().unwrap();
+        if all.get(&window).is_some_and(|c| c.id() == id) {
+            let why = all.remove(&window).and_then(|mut c| c.wait().ok()).map_or("it ended".into(), |s| s.to_string());
+            drop(all);
+            deliver(&app, &window, serde_json::json!({ "event": { "stopped": why } }).to_string());
         }
     });
     Ok(())
 }
 
-pub fn send(app: &AppHandle, line: &str) -> Result<(), String> {
-    if app.state::<Kernel>().0.lock().unwrap().is_none() {
-        start(app)?;
-    }
+pub fn send(app: &AppHandle, window: &str, line: &str) -> Result<(), String> {
     let state = app.state::<Kernel>();
-    let mut slot = state.0.lock().unwrap();
-    let stdin = slot.as_mut().and_then(|c| c.stdin.as_mut()).ok_or("the kernel is not running")?;
+    if !state.0.lock().unwrap().contains_key(window) {
+        start(app, window)?;
+    }
+    let mut all = state.0.lock().unwrap();
+    let stdin = all.get_mut(window).and_then(|c| c.stdin.as_mut()).ok_or("the kernel is not running")?;
     writeln!(stdin, "{line}").and_then(|_| stdin.flush()).map_err(|e| e.to_string())
 }
 
-pub fn stop(app: &AppHandle) {
-    if let Some(mut c) = app.state::<Kernel>().0.lock().unwrap().take() {
-        let _ = c.kill();
-        let _ = c.wait();
+pub fn stop(app: &AppHandle, window: &str) {
+    if let Some(c) = app.state::<Kernel>().0.lock().unwrap().remove(window) {
+        end(c);
     }
+}
+
+pub fn stop_all(app: &AppHandle) {
+    app.state::<Kernel>().0.lock().unwrap().drain().for_each(|(_, c)| end(c));
 }

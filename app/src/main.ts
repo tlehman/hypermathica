@@ -8,6 +8,7 @@ import { Assistant, load, store } from "./ai.ts";
 import { fromFile, toFile } from "./file.ts";
 import { h } from "./dom.ts";
 import { examples } from "./examples.ts";
+import { lastClosed, windows } from "./windows.ts";
 
 const saved = localStorage.getItem("dark");
 document.documentElement.classList.toggle("dark", saved ? saved === "1" : matchMedia("(prefers-color-scheme: dark)").matches);
@@ -24,13 +25,22 @@ const ai = new Assistant(kernel, {
 let settings = await load();
 const invoke = async <T>(cmd: string, args?: Record<string, unknown>) => (await import("@tauri-apps/api/core")).invoke<T>(cmd, args);
 
-const undo = h("button", { hidden: true, title: "Bring back the notebook that was here", onclick: () => { if (before !== undefined) { book.load(fromFile(before)); undo.hidden = true; } } }, "Last notebook");
+// on a computer, a new notebook gets a window
+const many = await windows(() => toFile(book.texts()));
+const key = many?.key ?? "notebook";
+
+const undo = h("button", { hidden: true, title: "Bring back the notebook that was here, or in the window closed last", onclick: () => {
+  if (before !== undefined) { book.load(fromFile(before)); before = undefined; offer(); } else void many?.reopen().then(offer);
+} }, "Last notebook");
 let before: string | undefined;
+const offer = () => { undo.hidden = before === undefined && !(many && lastClosed(localStorage) !== null); };
+// another window closed, or brought its notebook back
+addEventListener("storage", offer);
 /** Shows another notebook. The one that was here can be brought back. */
 const open = (text: string) => {
   const had = book.texts().some((c) => c.source.trim());
   before = had ? toFile(book.texts()) : undefined;
-  undo.hidden = !had;
+  offer();
   book.load(fromFile(text));
 };
 const button = (label: string, title: string, onclick: () => void) => h("button", { title, onclick }, label);
@@ -95,9 +105,15 @@ const dark = button("Dark", "Light or dark", () => {
 });
 dark.textContent = document.documentElement.classList.contains("dark") ? "Light" : "Dark";
 
+const fresh = () => { if (many) void many.open("").catch((e) => { status.textContent = `No new window: ${e}`; }); else open(""); };
+if (many) document.addEventListener("keydown", (e) => {
+  const mac = navigator.platform.startsWith("Mac");
+  if ((mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "n") { e.preventDefault(); if (!e.repeat) fresh(); }
+}, true);
+
 // on a phone, all but the most needed is behind one button
 const more = h("div", { class: "more", id: "more" },
-  button("New", "An empty notebook", () => open("")),
+  button("New", many ? "An empty notebook in a new window" : "An empty notebook", fresh),
   button("Open", "Open a notebook", () => void openFile()), button("Save", "Save the notebook as Markdown", () => void saveFile()), menu, undo,
   h("span", { class: "late" }, dark, button("AI", "Ask the AI", () => { panel.hidden = !panel.hidden; if (!panel.hidden) box.focus(); })));
 const burger = h("button", { class: "burger", "aria-label": "Menu", "aria-controls": "more", "aria-expanded": "false", onclick: () => unfold(!more.classList.contains("open")) }, h("i"), h("i"), h("i"));
@@ -131,7 +147,7 @@ if (seen && matchMedia("(hover: none)").matches) {
 }
 
 let later: ReturnType<typeof setTimeout> | undefined;
-book.onChange = () => { clearTimeout(later); later = setTimeout(() => localStorage.setItem("notebook", toFile(book.texts())), 400); };
+book.onChange = () => { clearTimeout(later); later = setTimeout(() => localStorage.setItem(key, toFile(book.texts())), 400); };
 book.onAsk = (q) => void ask(q);
 let up = false;
 book.onBusy = (busy) => { stop.hidden = !busy; if (up) status.textContent = busy ? "running" : ""; };
@@ -139,4 +155,4 @@ kernel.onProgress = (what) => { status.textContent = what; };
 kernel.onStop = (why) => { status.textContent = `The kernel stopped: ${why}`; };
 void kernel.ready.then(() => { up = true; status.textContent = stop.hidden ? "" : "running"; status.title = `Mathlib was loaded in ${kernel.startup}`; });
 
-open(localStorage.getItem("notebook") ?? examples[0]!.text);
+open(localStorage.getItem(key) ?? examples[0]!.text);

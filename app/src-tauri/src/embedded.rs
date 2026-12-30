@@ -6,6 +6,9 @@ use std::ffi::{c_char, CStr, CString};
 use std::sync::OnceLock;
 use tauri::{AppHandle, Manager};
 
+/// The only window that an app on a phone has.
+const WINDOW: &str = "main";
+
 #[derive(Default)]
 pub struct Kernel;
 
@@ -20,18 +23,18 @@ extern "C" {
 extern "C" fn out(line: *const c_char) {
     if let Some(app) = APP.get() {
         // SAFETY: the kernel passes a string that ends in 0 and lives during the call
-        deliver(app, unsafe { CStr::from_ptr(line) }.to_string_lossy().into_owned());
+        deliver(app, WINDOW, unsafe { CStr::from_ptr(line) }.to_string_lossy().into_owned());
     }
 }
 
-pub fn start(app: &AppHandle) -> Result<(), String> {
+pub fn start(app: &AppHandle, _: &str) -> Result<(), String> {
     if APP.set(app.clone()).is_ok() {
         let home = home(app)?;
         let app = app.clone();
         std::thread::spawn(move || {
             #[cfg(target_os = "android")]
             if let Err(e) = unpack(&app, &home) {
-                deliver(&app, serde_json::json!({ "event": { "stopped": format!("Mathlib could not be unpacked: {e}") } }).to_string());
+                deliver(&app, WINDOW, serde_json::json!({ "event": { "stopped": format!("Mathlib could not be unpacked: {e}") } }).to_string());
                 return;
             }
             let _ = &app;
@@ -41,7 +44,7 @@ pub fn start(app: &AppHandle) -> Result<(), String> {
         });
     } else {
         // the page was loaded again, and Mathlib is still there
-        deliver(app, serde_json::json!({ "event": { "ready": true, "ms": 0, "world": true } }).to_string());
+        deliver(app, WINDOW, serde_json::json!({ "event": { "ready": true, "ms": 0, "world": true } }).to_string());
     }
     Ok(())
 }
@@ -61,7 +64,7 @@ fn unpack(app: &AppHandle, home: &std::path::Path) -> Result<(), Box<dyn std::er
     if std::fs::read_to_string(home.join("version")).is_ok_and(|v| v == version) {
         return Ok(());
     }
-    deliver(app, serde_json::json!({ "event": { "progress": "unpacking Mathlib, once" } }).to_string());
+    deliver(app, WINDOW, serde_json::json!({ "event": { "progress": "unpacking Mathlib, once" } }).to_string());
     let _ = std::fs::remove_dir_all(home);
     std::fs::create_dir_all(home)?;
     // MainActivity says where the APK is
@@ -73,11 +76,11 @@ fn unpack(app: &AppHandle, home: &std::path::Path) -> Result<(), Box<dyn std::er
     Ok(())
 }
 
-pub fn send(_: &AppHandle, line: &str) -> Result<(), String> {
+pub fn send(_: &AppHandle, _: &str, line: &str) -> Result<(), String> {
     let line = CString::new(line).map_err(|e| e.to_string())?;
     // SAFETY: the string is copied
     unsafe { hm_send(line.as_ptr()) };
     Ok(())
 }
 
-pub fn stop(_: &AppHandle) {}
+pub fn stop_all(_: &AppHandle) {}
