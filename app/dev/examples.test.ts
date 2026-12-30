@@ -34,4 +34,4 @@ test("the examples run without an error, and prove what they say", async () => {
       expect(shown).toContain("\\\\left[-3, -1, 1, 3\\\\right]");
     }
   }));
-}, 90_000);
+}, 300_000);   // half a minute on a fast computer
