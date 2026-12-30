@@ -48,6 +48,11 @@ run_cmd notebook [
   ("axiom cheat : (1 : ℕ) = 2\ntheorem cheated : (1 : ℕ) = 2 := cheat", ["your proof assumes cheat", "NOT PROVED"]),
   ("nonsense_name + 1 +", ["error"])]
 
+-- the rationals of a named matrix stay rationals: `1 - 5` is not 0
+run_cmd notebook [
+  ("A := ([1 0; 0 4] : Matrix (Fin 2) (Fin 2) ℚ)\nB := ([5 0; 0 5] : Matrix (Fin 2) (Fin 2) ℚ)\neigenvalues (A - B)", ["\\left[-4, -1\\right]", "PROVED"]),
+  ("D := A - B\neigenvalues D", ["\\left[-4, -1\\right]", "PROVED"])]
+
 -- graphs
 run_cmd notebook [
   ("graph G := 0-1, 1-2, 2-3, 3-4, 4-0", ["G.edgeFinset.card = 5 | proved", "G.Connected | proved", "chromatic number | 3"]),

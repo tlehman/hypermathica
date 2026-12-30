@@ -1,3 +1,5 @@
+import lie from "./examples/lie.md" with { type: "text" };
+
 const f = (s: string) => s.replaceAll("~~~", "```").trim() + "\n";
 
 /** Notebooks to start from. `dev/examples.test.ts` runs every one of them. */
@@ -119,4 +121,5 @@ Or draw one of your own.
 diagram "drawn"
 ~~~
 `) },
+  { name: "Lie groups and Lie algebras", text: lie },
 ];

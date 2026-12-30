@@ -158,9 +158,9 @@ private def tx (t : Syntax) : String :=
   let s := (t.unsetTrailing.reprint.getD "").trimAscii.toString
   (mathToTex s).getD (Tex.code s)
 
-/-- SymLean reads `!![...]`. -/
+/-- SymLean reads `!![...]`. The names of the notebook are elaborated, not inlined as text: text loses
+the type, and `3 - 4` without one is a subtraction of naturals. -/
 def casMatrix (t : Term) : CommandElabM Term := do
-  let t ← inlineSession t
   runTermElabM fun _ => withInput t fun e => do
     let e ← unfoldSession e
     let some (M, m, n, R) ← asMatrix? e (← inferType e) | throwErrorAt t "this is not a matrix with numbers for its dimensions"
