@@ -40,9 +40,9 @@ export class Notebook {
 
   load(cells: CellText[]) {
     for (const c of this.cells) c.view?.destroy();
-    this.cells = []; this.current = undefined; this.root.replaceChildren();
+    this.cells = []; this.choose(undefined); this.root.replaceChildren();
     for (const c of cells.length ? cells : [{ kind: "math", source: "" } as CellText]) this.insert(c, this.cells.length, false);
-    if (matchMedia("(hover: none)").matches) this.current = this.cells[0]; else this.focus(this.cells[0]!);
+    if (matchMedia("(hover: none)").matches) this.choose(this.cells[0]); else this.focus(this.cells[0]!);
   }
 
   insert(c: CellText, at: number, focus = true): Cell {
@@ -50,12 +50,13 @@ export class Notebook {
     const out = h("div", { class: "out" });
     const cell: Cell = { ...c, source: c.kind === "math" ? plainPowers(c.source) : c.source, id: this.next++, graphs: new Map(), out, label, state: "new", box: h("section", { class: `cell ${c.kind}` }) };
     const input = h("div", { class: "in" });
-    const more = h("div", { class: "between" },
+    // a button that took the focus would move the page under the finger, and the click would be lost
+    const more = h("div", { class: "between", onmousedown: (e: Event) => e.preventDefault() },
       h("button", { onclick: () => this.insert({ kind: "math", source: "" }, this.cells.indexOf(cell) + 1) }, "+ cell"),
       h("button", { onclick: () => this.insert({ kind: "text", source: "" }, this.cells.indexOf(cell) + 1) }, "+ text"),
       h("button", { onclick: () => this.remove(cell) }, "delete"));
     cell.box.append(label, h("div", { class: "body" }, input, out), more);
-    cell.box.addEventListener("focusin", () => { this.current = cell; });
+    cell.box.addEventListener("focusin", () => this.choose(cell));
     if (c.kind === "math") {
       label.addEventListener("click", () => void this.run(cell));
       cell.view = editor(input, cell.source, {
@@ -103,7 +104,8 @@ export class Notebook {
     else this.focus(this.cells[Math.max(0, i - 1)]!);
     this.number(); this.onChange();
   }
-  focus(c: Cell) { this.current = c; if (c.view) c.view.focus(); else c.box.querySelector("textarea")?.focus(); }
+  private choose(c?: Cell) { this.current?.box.classList.remove("current"); this.current = c; c?.box.classList.add("current"); }
+  focus(c: Cell) { this.choose(c); if (c.view) c.view.focus(); else c.box.querySelector("textarea")?.focus(); }
   private move(cell: Cell, way: -1 | 1, make = false) {
     const i = this.cells.indexOf(cell) + way;
     if (this.cells[i]) this.focus(this.cells[i]); else if (make) this.insert({ kind: "math", source: "" }, this.cells.length);

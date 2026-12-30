@@ -55,7 +55,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 .between { grid-column: 2; height: 26px; display: flex; gap: 4px; opacity: 0; }
 .between button { border: 0; font-size: 13px; color: var(--muted); padding: 0 6px; }
 .cell:hover .between, .cell:focus-within .between { opacity: 1; }
-@media (hover: none) { .cell:focus-within .between, .cell:last-child .between { opacity: 1; height: 34px; } .cell:not(:focus-within, :last-child) .between { height: 14px; pointer-events: none; } }
+@media (hover: none) { .cell.current .between, .cell:last-child .between { opacity: 1; height: 34px; } .cell:not(.current, :last-child) .between { height: 14px; visibility: hidden; } }
 
 .out { padding: 0 0 0 8px; overflow-wrap: break-word; }
 .math .out > * { margin: 10px 0; }
