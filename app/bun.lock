@@ -12,6 +12,7 @@
         "@codemirror/state": "^6.7.6",
         "@codemirror/view": "^6.44.5",
         "@fontsource/juliamono": "^6.0.1",
+        "@leanprover/unicode-input": "^0.1.13",
         "@lezer/highlight": "^1.2.5",
         "@tauri-apps/api": "^2.13.0",
         "dompurify": "^3.5.2",
@@ -47,6 +48,8 @@
     "@dimforge/rapier3d-compat": ["@dimforge/rapier3d-compat@0.21.0", "", {}, "sha512-tCl1HPGwOhn5aCQbgqWbOH+Nx/5fnr3IPAnzQuR7zIhC/raqi2yxC6LhvZqjdI2El5hQgY5RDAwDrAjAi2FdPA=="],
 
     "@fontsource/juliamono": ["@fontsource/juliamono@6.0.1", "", {}, "sha512-fB8yYiu7vwac+MAKqeKyW0VHLmmv3pyWRUnaxQz+oWyu4eqeGo5t6655OGoBuFRTLyYu+MT5wYPLNWVFe9cBCA=="],
+
+    "@leanprover/unicode-input": ["@leanprover/unicode-input@0.1.13", "", {}, "sha512-MzE7MoYAuBsHlvilu+GYMo7XW/5aICqH3l2f80WgYfxO6sptQ3L7wgCeqghnPtd4flncAPYXx0duE+BYu6lROw=="],
 
     "@lezer/common": ["@lezer/common@1.5.7", "", {}, "sha512-3+3PN+M/3xSjrlQz8/wBPOl+JYGJ+G37ZszHfnhphFwj41qPUPxsz4WEic3ZyVpL23rX1qefaGqz0lA7jGUqwg=="],
 

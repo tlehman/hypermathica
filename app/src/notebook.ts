@@ -3,7 +3,8 @@ import type { Kernel } from "./kernel.ts";
 import type { CellResult } from "./types.ts";
 import type { CellText } from "./file.ts";
 import { replaceCommand } from "./file.ts";
-import { editor } from "./editor.ts";
+import { editor, finish } from "./editor.ts";
+import { plainPowers } from "./symbols.ts";
 import { h } from "./dom.ts";
 import { markdown } from "./tex.ts";
 import { item, question } from "./views.ts";
@@ -40,13 +41,13 @@ export class Notebook {
     for (const c of this.cells) c.view?.destroy();
     this.cells = []; this.current = undefined; this.root.replaceChildren();
     for (const c of cells.length ? cells : [{ kind: "math", source: "" } as CellText]) this.insert(c, this.cells.length, false);
-    this.focus(this.cells[0]!);
+    if (matchMedia("(hover: none)").matches) this.current = this.cells[0]; else this.focus(this.cells[0]!);
   }
 
   insert(c: CellText, at: number, focus = true): Cell {
     const label = h("button", { class: "label", title: "Run this cell (Shift+Enter)" });
     const out = h("div", { class: "out" });
-    const cell: Cell = { ...c, id: this.next++, out, label, state: "new", box: h("section", { class: `cell ${c.kind}` }) };
+    const cell: Cell = { ...c, source: c.kind === "math" ? plainPowers(c.source) : c.source, id: this.next++, out, label, state: "new", box: h("section", { class: `cell ${c.kind}` }) };
     const input = h("div", { class: "in" });
     const more = h("div", { class: "between" },
       h("button", { onclick: () => this.insert({ kind: "math", source: "" }, this.cells.indexOf(cell) + 1) }, "+ cell"),
@@ -56,7 +57,7 @@ export class Notebook {
     cell.box.addEventListener("focusin", () => { this.current = cell; });
     if (c.kind === "math") {
       label.addEventListener("click", () => void this.run(cell));
-      cell.view = editor(input, c.source, {
+      cell.view = editor(input, cell.source, {
         change: (s) => {
           cell.source = s;
           // everything below may mean something else now
@@ -135,6 +136,7 @@ export class Notebook {
 
   async run(cell: Cell, asked = false) {
     if (cell.kind !== "math") return;
+    if (this.current?.view) finish(this.current.view);
     const list = this.cells.slice(0, this.cells.indexOf(cell) + 1).filter((c) => c.kind === "math");
     const sources = list.map((c) => c.source);
     this.mark(cell, "running");

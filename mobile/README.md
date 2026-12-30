@@ -26,9 +26,9 @@ xcodebuild -create-xcframework -framework out/iphoneos/hyperkernel.framework \
 ./pack-oleans.sh "$LEAN_PATH" Mathlib,CAS,LeanTikz,Hypermathica out/iphonesimulator/kernel/lib sim
 ```
 
-For a simulator: `../app/dev/ios-sim.sh UDID`. For a device: open
-`../app/src-tauri/gen/apple/hypermathica.xcodeproj` with `bunx tauri ios dev --open` in `../app`, choose your team
-under *Signing*, and run. The app is about 4 GB. Nobody has run it on a device yet: read *Packed .olean files* below first.
+For a simulator: `../app/dev/ios-sim.sh UDID`. For a device, with Developer Mode on and your Apple account in
+Xcode: `../app/dev/ios.sh UDID TEAM`. The app is 3.9 GB. With a free account it has to be installed again after 7 days.
+Run on 29 Dec 2026 on an iPhone 17 Pro (iOS 27.2.1): it starts, evaluates the first cell of the matrix example, and takes 3.9 GB of memory.
 
 ## The app on Android
 
@@ -76,7 +76,7 @@ swap) after the import. Initialising Lean itself takes 22-30 ms, 170-400 ms the 
 Also run: a Rust `main` linked to the shared library, on both; loading through `dlopen` without
 `RTLD_GLOBAL` on Android, as an APK does.
 
-**Not run:** any physical phone; signing for a store; a 16 KB
+**Not run:** a physical Android phone, or an iPhone with less memory; signing for a store; a 16 KB
 page device (the library is aligned for it). The `iphoneos` build was only linked into a test program.
 
 | | iphoneos | android-arm64 |

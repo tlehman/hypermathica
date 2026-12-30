@@ -28,7 +28,7 @@ cd ../app && bun install
 LEAN_PATH=$(cd ../kernel && lake env printenv LEAN_PATH) bun run dev    # http://127.0.0.1:1420
 ```
 
-Tests: `lake test` in `kernel`, `bun test` in `app` (with the same `LEAN_PATH`).
+Tests: `lake test` in `kernel`, `bun test` in `app` (with the same `LEAN_PATH`). Use bun 1.4 or later: with 1.3.14 the test of the examples hangs.
 
 `bun dev/run.ts notebook.md` runs a notebook in the terminal. `app/dev/bundle.ts` makes the app for the
 system you are on. `mobile/` has the ports of Lean to iOS and Android.
@@ -50,6 +50,12 @@ cd app && bun dev/bundle.ts ../kernel/.lake/stage
 
 Pack the app with `aa archive -a lzma`, split it at 1900 MB into `hypermathica-macos-arm64.aar.part0` and so on, and upload
 the parts with `SHA256SUMS-hypermathica-macos-arm64.aar`. `install.sh` reads exactly these names.
+
+### Symbols
+
+A cell holds plain Lean, and the page shows it as in print: `x^2`, `a_n` and `<=` look like x², aₙ and ≤, and turn back into
+text when the cursor is inside them. `x²`, typed or pasted, becomes `x^2`. Every name of Lean's editors works
+(`\alpha`, `\R`, `\^2`, `\_1`). See `app/src/symbols.ts`.
 
 ## License
 

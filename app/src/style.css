@@ -140,9 +140,22 @@ td .plain, th { white-space: nowrap; }
 
 @media (max-width: 760px) {
   body { font-size: 17px; }
+  nav { gap: 5px; } nav button { padding: 3px 8px; } nav select { max-width: 6.2em; padding: 3px 4px; }
   .cell { grid-template-columns: minmax(0, 1fr); }
   .label { text-align: left; padding: 6px 0 0; }
   .cell.text .label { display: none; }
   .between { grid-column: 1; }
   .ai { position: fixed; inset: 0; width: auto; z-index: 5; border: 0; padding-top: env(safe-area-inset-top); }
+}
+
+.sign.up, .sign.down { font-size: 0.72em; line-height: 0; position: relative; }
+.sign.up { top: -0.5em; } .sign.down { top: 0.3em; }
+
+/* A phone: the page has the size of the screen, and only the notebook scrolls, up and down. iOS
+   zooms in on a field with letters smaller than 16px, which would change the width. */
+@media (hover: none) {
+  html { overflow: hidden; touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; }
+  body { position: fixed; inset: 0 0 auto 0; width: 100%; height: var(--screen, 100vh); overflow: hidden; }
+  .notebook { overflow-x: hidden; overscroll-behavior: contain; }
+  .cm-editor, .cell textarea, input, select, .panel input:not([type]), .ai .ask textarea { font-size: 16px; }
 }

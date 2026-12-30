@@ -1,6 +1,7 @@
 import "katex/dist/katex.min.css";
 import "@fontsource/juliamono/400.css";
 import "./style.css";
+import { EditorView } from "@codemirror/view";
 import { Kernel, inApp } from "./kernel.ts";
 import { Notebook } from "./notebook.ts";
 import { Assistant, load, store } from "./ai.ts";
@@ -100,6 +101,19 @@ document.body.append(
     button("Open", "Open a notebook", () => void openFile()), button("Save", "Save the notebook as Markdown", () => void saveFile()), menu, undo,
     button("Run all", "Run every cell", () => void book.runAll()), stop, h("span", { class: "grow" }), status, dark, button("AI", "Ask the AI", () => { panel.hidden = !panel.hidden; if (!panel.hidden) box.focus(); })),
   h("div", { class: "desk" }, book.root, panel));
+
+// the keyboard of a phone covers the page: use what is left, so that the bar stays in sight
+const seen = window.visualViewport;
+if (seen && matchMedia("(hover: none)").matches) {
+  const fit = () => {
+    document.documentElement.style.setProperty("--screen", `${seen.height}px`);
+    scrollTo(0, 0);
+    const v = book.current?.view;
+    if (v?.hasFocus) v.dispatch({ effects: EditorView.scrollIntoView(v.state.selection.main.head, { y: "nearest", yMargin: 30 }) });
+  };
+  seen.addEventListener("resize", fit);
+  seen.addEventListener("scroll", () => { if (scrollY) scrollTo(0, 0); });
+}
 
 let later: ReturnType<typeof setTimeout> | undefined;
 book.onChange = () => { clearTimeout(later); later = setTimeout(() => localStorage.setItem("notebook", toFile(book.texts())), 400); };

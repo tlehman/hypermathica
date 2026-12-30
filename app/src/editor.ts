@@ -1,9 +1,10 @@
 import { EditorState, Prec } from "@codemirror/state";
-import { EditorView, keymap, placeholder, drawSelection } from "@codemirror/view";
+import { Decoration, EditorView, ViewPlugin, WidgetType, keymap, placeholder, drawSelection, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
-import { autocompletion, completionKeymap, closeBrackets, type CompletionContext } from "@codemirror/autocomplete";
+import { autocompletion, completionKeymap, closeBrackets, insertBracket, type CompletionContext } from "@codemirror/autocomplete";
 import { HighlightStyle, StreamLanguage, bracketMatching, syntaxHighlighting } from "@codemirror/language";
 import { tags } from "@lezer/highlight";
+import { abbreviation, begins, plainKeys, plainPowers, shown, type Shown } from "./symbols.ts";
 
 const keywords = new Set(("theorem lemma def abbrev example instance structure inductive class variable open namespace section end where by have show from fun let in if then else match with " +
   "do return simp ring norm_num exact apply intro rw at symbols diagram obj hom cell comm graph on plot plot3d for factor expand simplify together apart diff integrate solve roots limit series sum " +
@@ -33,30 +34,70 @@ const style = HighlightStyle.define([
   { tag: tags.number, color: "var(--number)" }, { tag: tags.comment, color: "var(--muted)", fontStyle: "italic" },
 ]);
 
-/** The names of Lean's editor modes, for the symbols a notebook needs. */
-export const symbols: Record<string, string> = {
-  alpha: "α", beta: "β", gamma: "γ", delta: "δ", epsilon: "ε", zeta: "ζ", eta: "η", theta: "θ", iota: "ι", kappa: "κ", lambda: "λ", mu: "μ", nu: "ν", xi: "ξ",
-  pi: "π", rho: "ρ", sigma: "σ", tau: "τ", phi: "φ", chi: "χ", psi: "ψ", omega: "ω", Gamma: "Γ", Delta: "Δ", Theta: "Θ", Lambda: "Λ", Sigma: "Σ", Phi: "Φ", Psi: "Ψ", Omega: "Ω",
-  R: "ℝ", Q: "ℚ", Z: "ℤ", N: "ℕ", C: "ℂ", r: "→", to: "→", l: "←", u: "↑", d: "↓", mapsto: "↦", iff: "↔", imp: "→", hom: "⟶", func: "⥤", gg: "≫", iso: "≅", cong: "≅", b1: "𝟙", bb1: "𝟙",
-  all: "∀", forall: "∀", ex: "∃", exists: "∃", not: "¬", and: "∧", or: "∨", le: "≤", ge: "≥", ne: "≠", in: "∈", notin: "∉", sub: "⊆", ss: "⊆", cup: "∪", cap: "∩", empty: "∅",
-  sum: "∑", prod: "∏", int: "∫", inf: "∞", infty: "∞", partial: "∂", sqrt: "√", times: "×", x: "×", o: "∘", circ: "∘", cdot: "·", ".": "·", "-1": "⁻¹", inv: "⁻¹", T: "ᵀ", tr: "ᵀ", compl: "ᶜ",
-  0: "₀", 1: "₁", 2: "₂", 3: "₃", 4: "₄", 5: "₅", 6: "₆", 7: "₇", 8: "₈", 9: "₉", "<": "⟨", ">": "⟩", langle: "⟨", rangle: "⟩", limprod: "⨯", dvd: "∣", mid: "∣", equiv: "≃", approx: "≈", oplus: "⊕", otimes: "⊗", top: "⊤", bot: "⊥",
-};
+/** Replaces `\\alpha` by α: at once if no other name begins like that, and otherwise at the next character. */
+const abbreviations = Prec.high(EditorView.inputHandler.of((view, from, to, typed) => {
+  const text = plainKeys(typed);
+  const put = (at: number, insert: string, cursor = insert.length) => {
+    view.dispatch({ changes: { from: at, to, insert }, selection: { anchor: at + cursor }, userEvent: "input.type", scrollIntoView: true });
+    return true;
+  };
+  if (from === to && text.length === 1 && !view.composing) {
+    const line = view.state.doc.lineAt(from), before = line.text.slice(0, from - line.from), slash = before.lastIndexOf("\\");
+    if (slash >= 0) {
+      const name = before.slice(slash + 1) + text;
+      const now = abbreviation(before + text, false);
+      if (now) return put(line.from + now.from, now.insert, now.cursor);
+      if (begins(name)) return put(from, text);
+      const done = abbreviation(before, true);
+      if (done) {
+        put(line.from + done.from, done.insert, done.cursor);
+        // a bracket may close one that is there already
+        const { state } = view;
+        view.dispatch(insertBracket(state, text) ?? state.update(state.replaceSelection(text), { userEvent: "input.type", scrollIntoView: true }));
+        return true;
+      }
+    }
+  }
+  return text !== typed && put(from, text);
+}));
 
-/** `\alpha` and then anything that is not a letter gives α. */
-const abbreviations = EditorView.inputHandler.of((view, from, to, text) => {
-  if (from !== to || text.length !== 1 || view.composing) return false;
-  const line = view.state.doc.lineAt(from), before = line.text.slice(0, from - line.from);
-  const m = /\\([A-Za-z0-9<>.-]+)$/.exec(before);
-  if (!m || (/[A-Za-z0-9]/.test(text) && !(m[1]! === "-" && text === "1"))) return false;
-  const sym = symbols[m[1]!];
-  if (!sym) return false;
-  // the space that ends a name is not kept, as in Lean's own editors
-  const insert = sym + (text === " " ? "" : text);
-  const start = from - m[0].length;
-  view.dispatch({ changes: { from: start, to: from, insert }, selection: { anchor: start + insert.length }, userEvent: "input" });
-  return true;
+/** Ends the name before the cursor, when the cell is run or left. */
+export function finish(view: EditorView) {
+  const at = view.state.selection.main.head, line = view.state.doc.lineAt(at);
+  const a = abbreviation(line.text.slice(0, at - line.from), true);
+  if (a) view.dispatch({ changes: { from: line.from + a.from, to: at, insert: a.insert }, selection: { anchor: line.from + a.from + a.cursor }, userEvent: "input" });
+}
+
+/** A power that is typed or pasted as x² becomes `x^2`, which is what Lean reads. */
+const powers = EditorState.transactionFilter.of((tr) => {
+  if (!tr.docChanged || !tr.isUserEvent("input") || tr.isUserEvent("input.type.compose")) return tr;
+  const old = tr.newDoc.toString(), next = plainPowers(old);
+  if (next === old) return tr;
+  let i = 0, j = 0;
+  while (old[i] === next[i]) i++;
+  while (j < Math.min(old.length, next.length) - i && old[old.length - 1 - j] === next[next.length - 1 - j]) j++;
+  const head = tr.newSelection.main.head, end = old.length - j;
+  const anchor = head <= i ? head : head >= end ? head + next.length - old.length : next.length - j;
+  return [tr, { changes: { from: i, to: end, insert: next.slice(i, next.length - j) }, selection: { anchor }, sequential: true }];
 });
+
+class Sign extends WidgetType {
+  readonly sign: Shown;
+  constructor(sign: Shown) { super(); this.sign = sign; }
+  override eq(o: Sign) { return o.sign.text === this.sign.text && o.sign.kind === this.sign.kind; }
+  toDOM() { const s = document.createElement("span"); s.className = `sign ${this.sign.kind}`; s.textContent = this.sign.text; return s; }
+  override ignoreEvent() { return false; }
+}
+const signsOf = (view: EditorView): DecorationSet => {
+  const at = view.state.selection.main.head;
+  // with the cursor inside it, the text itself is there to edit
+  return Decoration.set(shown(view.state.doc.toString()).filter((s) => at <= s.from || at >= s.to).map((s) => Decoration.replace({ widget: new Sign(s) }).range(s.from, s.to)));
+};
+const pretty = ViewPlugin.fromClass(class {
+  signs: DecorationSet;
+  constructor(view: EditorView) { this.signs = signsOf(view); }
+  update(u: ViewUpdate) { if (u.docChanged || u.selectionSet) this.signs = signsOf(u.view); }
+}, { decorations: (p) => p.signs });
 
 export interface EditorEvents {
   change(source: string): void;
@@ -84,11 +125,12 @@ export function editor(parent: HTMLElement, source: string, on: EditorEvents): E
       doc: source,
       extensions: [
         Prec.highest(keymap.of([
-          { key: "Shift-Enter", run: () => (on.run(true), true) }, { key: "Mod-Enter", run: () => (on.run(false), true) },
+          { key: "Shift-Enter", run: (v) => (finish(v), on.run(true), true) }, { key: "Mod-Enter", run: (v) => (finish(v), on.run(false), true) },
           { key: "ArrowUp", run: edge(-1) }, { key: "ArrowDown", run: edge(1) },
           { key: "Backspace", run: (v) => v.state.doc.length === 0 && (on.remove(), true) },
         ])),
-        history(), drawSelection(), bracketMatching(), closeBrackets(), lean, syntaxHighlighting(style), abbreviations,
+        history(), drawSelection(), bracketMatching(), closeBrackets(), lean, syntaxHighlighting(style), abbreviations, powers, pretty,
+        EditorView.domEventHandlers({ blur: (_, v) => { setTimeout(() => { if (v.dom.isConnected && !v.hasFocus) finish(v); }); } }),
         autocompletion({ override: [lookup], activateOnTyping: false }),
         keymap.of([...completionKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
         EditorView.lineWrapping, placeholder("Lean, or an expression"),
