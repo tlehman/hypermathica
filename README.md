@@ -37,6 +37,20 @@ system you are on. `mobile/` has the ports of Lean to iOS and Android.
 
 _Acta Hypermathica_ is a journal that does not exist. Herbert Wilf invented it for a guest lecture in Donald Knuth's 1987 Stanford course on mathematical writing. His handout, "From Acta Hypermathica., is by one B. Nimble, and it is a satire of how mathematics is written when nobody is meant to understand it. You can read it in §28 of Mathematical Writing by Knuth, Larrabee and Roberts, on page 61 of the report.
 
+### Releases
+
+A tag `v*` builds and tests the Linux versions and adds them to the release of that name. The Mac version is made on a Mac,
+because writing the world file takes about 30 GB of memory and 8 minutes:
+
+```sh
+mkdir -p kernel/.lake/stage && cp kernel/.lake/build/bin/hyperkernel kernel/.lake/stage/
+(cd kernel && lake env .lake/stage/hyperkernel --build-world $PWD/.lake/stage/hypermathica.world)
+cd app && bun dev/bundle.ts ../kernel/.lake/stage
+```
+
+Pack the app with `aa archive -a lzma`, split it at 1900 MB into `hypermathica-macos-arm64.aar.part0` and so on, and upload
+the parts with `SHA256SUMS-hypermathica-macos-arm64.aar`. `install.sh` reads exactly these names.
+
 ## License
 
 Apache License 2.0
